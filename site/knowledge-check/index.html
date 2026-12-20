@@ -2901,6 +2901,8 @@ async function boot(){
     }
   }
   renderBuilder();
+  /* a link ending in #guide opens the page with the guide already unfolded */
+  if(location.hash === "#guide"){ const g = $("#guide"); g.open = true; g.scrollIntoView(); }
 }
 addEventListener("hashchange", () => location.reload());
 boot();
