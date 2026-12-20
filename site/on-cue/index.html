@@ -135,8 +135,8 @@ footer a{color:var(--ink);font-weight:700}
     </div>
     <details style="margin-top:14px">
       <summary style="font-size:.95rem">Add several cards at once</summary>
-      <p class="hint">One card per line. Put a | between the front and the back. Two columns pasted from Excel or Google Sheets work too.</p>
-      <textarea id="bulk" rows="4" placeholder="Formative assessment | A check on learning during the course&#10;Summative assessment | A check on learning at the end"></textarea>
+      <p class="hint">One card per line. Put a - (a dash with a space on each side) between the front and the back. Two columns pasted from Excel or Google Sheets work too.</p>
+      <textarea id="bulk" rows="4" placeholder="Formative assessment - A check on learning during the course&#10;Summative assessment - A check on learning at the end"></textarea>
       <div class="row" style="margin-top:8px"><button class="btn small" id="bulkadd">Add these cards</button><span class="hint" id="bulkmsg" style="margin:0"></span></div>
     </details>
     <div id="errs" class="err hidden"></div>
@@ -2629,16 +2629,18 @@ $("#bulkadd").addEventListener("click", () => {
   // drop empty starter cards before adding
   deck.c = deck.c.filter(r => r[0].trim() || r[1].trim());
   for(const line of lines){
-    const cut = line.indexOf("\t")>=0 ? line.indexOf("\t") : line.indexOf("|");
-    if(cut<1 || deck.c.length>=MAX_CARDS){ skipped++; continue; }
-    const front = line.slice(0,cut).trim(), back = line.slice(cut+1).trim();
+    // Front and back are split at a tab (pasted spreadsheet columns), a | or the first dash with a space on each side.
+    // A dash inside a word, as in "self-paced", is left alone.
+    const m = /\t|\|| [-\u2013\u2014] /.exec(line);
+    if(!m || m.index<1 || deck.c.length>=MAX_CARDS){ skipped++; continue; }
+    const front = line.slice(0,m.index).trim(), back = line.slice(m.index+m[0].length).trim();
     if(!front || !back){ skipped++; continue; }
     deck.c.push([front.slice(0,150), back.slice(0,280)]); added++;
   }
   if(!deck.c.length) deck.c.push(["",""]);
   saveDraft(); renderBuilder();
   if(added) $("#bulk").value = "";
-  $("#bulkmsg").textContent = "Added " + added + (added===1?" card.":" cards.") + (skipped ? " Skipped " + skipped + (deck.c.length>=MAX_CARDS ? " (the set is full or a line had no | in it)." : " (no | found, or one side was empty).") : "");
+  $("#bulkmsg").textContent = "Added " + added + (added===1?" card.":" cards.") + (skipped ? " Skipped " + skipped + (deck.c.length>=MAX_CARDS ? " (the set is full, or a line had no dash in it)." : " (no dash with spaces around it, or one side was empty).") : "");
 });
 $("#loadsample").addEventListener("click", () => { deck=sampleDeck(); saveDraft(); renderBuilder(); $("#share").classList.add("hidden"); scrollTo(0,0); });
 $("#clearall").addEventListener("click", () => { deck=blankDeck(); saveDraft(); renderBuilder(); $("#share").classList.add("hidden"); scrollTo(0,0); });
