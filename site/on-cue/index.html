@@ -124,6 +124,8 @@ footer a{color:var(--ink);font-weight:700}
     </details>
   </div>
 
+  <div class="note hidden" id="startnote">These cards came from your presentation plan. Check each one, fill in any empty backs, then press "Get the link".</div>
+
   <div class="card">
     <h2>Your cards</h2>
     <label class="f" for="dtitle">Title of the set</label>
@@ -2831,6 +2833,15 @@ async function boot(){
       const rb = $("#retry"); if(rb) rb.addEventListener("click", () => location.reload());
       return;
     }
+  }
+  /* a link with #e=... opens the maker with a starter set already loaded (the Presentation Planner sends these) */
+  const starter = /[#&]e=([A-Za-z0-9_-]+)/.exec(location.hash);
+  if(starter){
+    try {
+      deck = await decodeDeck(starter[1]); saveDraft();
+      history.replaceState(null, "", location.pathname);
+      $("#startnote").classList.remove("hidden");
+    } catch(e){}
   }
   renderBuilder();
   /* a link ending in #guide opens the page with the guide already unfolded */
