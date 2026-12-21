@@ -12,7 +12,8 @@ export default async (req: Request, context: Context) => {
   }
   const store = getStore({ name: STORE_NAME, consistency: "strong" });
   const result = await saveSet(store, body);
-  return Response.json(result.json, { status: result.status });
+  // The Presentation Planner runs on another address and saves crossword links from there.
+  return Response.json(result.json, { status: result.status, headers: { "access-control-allow-origin": "*" } });
 };
 
 export const config: Config = {

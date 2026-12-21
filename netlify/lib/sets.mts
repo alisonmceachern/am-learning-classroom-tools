@@ -1,4 +1,4 @@
-// Shared logic for saving and loading quiz and cue card sets.
+// Shared logic for saving and loading quiz and cue card sets, and short links to crossword puzzles.
 // A set is stored as "<kind>:<code>", where code is the same compressed text
 // the tools already put in their long links. No names, scores or accounts.
 
@@ -23,9 +23,11 @@ async function idFor(value: string, length: number): Promise<string> {
 
 export async function saveSet(store: SetStore, body: unknown): Promise<Result> {
   const { kind, code } = (body ?? {}) as { kind?: unknown; code?: unknown };
-  if ((kind !== "q" && kind !== "d") || typeof code !== "string") return { status: 400, json: { error: "bad request" } };
+  // q = quiz, d = cue cards, x = a Crossword Maker puzzle (its link is shortened for slides and QR codes)
+  if ((kind !== "q" && kind !== "d" && kind !== "x") || typeof code !== "string") return { status: 400, json: { error: "bad request" } };
   if (code.length > MAX_CODE_LENGTH) return { status: 413, json: { error: "too large" } };
-  if (!/^[zj][A-Za-z0-9_-]+$/.test(code)) return { status: 400, json: { error: "bad request" } };
+  const shape = kind === "x" ? /^[zp][A-Za-z0-9_-]+$/ : /^[zj][A-Za-z0-9_-]+$/;
+  if (!shape.test(code)) return { status: 400, json: { error: "bad request" } };
 
   const value = `${kind}:${code}`;
   // The id comes from the content, so saving the same set twice gives the same link.
