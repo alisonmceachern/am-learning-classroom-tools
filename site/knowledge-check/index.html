@@ -132,6 +132,7 @@ footer a{color:var(--ink);font-weight:700}
 
   <div class="card">
     <h2>Your quiz</h2>
+    <div class="note hidden" id="startnote">These questions came from your presentation plan. The right answer is A and the wrong answers are points from your other sections. Reword each question, check the answers, then get your link.</div>
     <label class="f" for="qtitle">Quiz title</label>
     <input type="text" id="qtitle" maxlength="60" placeholder="e.g. Safety refresher">
     <div class="row" style="margin-top:4px">
@@ -2899,6 +2900,15 @@ async function boot(){
       const rb = $("#retry"); if(rb) rb.addEventListener("click", () => location.reload());
       return;
     }
+  }
+  /* a link with #e=... opens the maker with a starter quiz already loaded (the Presentation Planner sends these) */
+  const starter = /[#&]e=([A-Za-z0-9_-]+)/.exec(location.hash);
+  if(starter){
+    try {
+      quiz = await decodeQuiz(starter[1]); saveDraft();
+      history.replaceState(null, "", location.pathname);
+      $("#startnote").classList.remove("hidden");
+    } catch(e){}
   }
   renderBuilder();
   /* a link ending in #guide opens the page with the guide already unfolded */
