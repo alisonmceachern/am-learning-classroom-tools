@@ -2648,6 +2648,8 @@ $("#download").addEventListener("click", () => {
 /* ---------- send to phones (optional): keeps a copy on the tools site for 30 days and gives a short link ---------- */
 const KIND = "spot", API = "/api/activities", SEND_MAX = 4400000;
 const canSend = /^https?:$/.test(location.protocol);
+/* when this tool is open inside the Presentation Planner, hand the new link back so the planner can fill it in */
+function tellPlanner(link){ try { if (window.parent !== window) window.parent.postMessage({ type: "am-tool-link", link: link }, "*"); } catch(e){} }
 $("#phones").classList.toggle("hidden", !canSend);
 function sendState(which, msg) { ["#sendwarn", "#sending", "#sent"].forEach((id) => $(id).classList.toggle("hidden", id !== which)); if (which === "#sending") $("#sending").textContent = msg || ""; }
 $("#send").addEventListener("click", () => { showErr("#senderr", ""); if (ready()) sendState("#sendwarn"); });
@@ -2663,6 +2665,7 @@ $("#sendyes").addEventListener("click", async () => {
     const j = await r.json(), link = location.origin + location.pathname + "#a=" + j.id, until = new Date(Date.now() + (j.days || 30) * 86400000);
     const q = qrcode(0, "M"); q.addData(link); q.make(); $("#qrbox").innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
     $("#linkbox").textContent = link;
+    tellPlanner(link);
     $("#sentnote").textContent = "This link works until " + until.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) + ". If you change anything, send it again to get a new link. To put the QR code on a slide, paste the link into this activity in the Presentation Planner.";
     sendState("#sent");
   } catch (e) {

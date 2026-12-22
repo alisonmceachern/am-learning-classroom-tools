@@ -2560,6 +2560,8 @@ const KIND = "d";
 const API = "/api/sets";
 function canSave(){ return /^https?:$/.test(location.protocol) && !/claude|anthropic/.test(location.hostname); }
 function idFromText(text){ const m = /[#&]s=([a-z2-9]{7,11})(?![a-z0-9])/.exec(text); return m ? m[1] : null; }
+/* when this tool is open inside the Presentation Planner, hand the new link back so the planner can fill it in */
+function tellPlanner(link){ try { if (window.parent !== window) window.parent.postMessage({ type: "am-tool-link", link: link }, "*"); } catch(e){} }
 async function saveShort(code){
   if(!canSave()) return null;
   try{
@@ -2678,6 +2680,7 @@ $("#getlink").addEventListener("click", async () => {
   currentLink = baseUrl() + (id ? "#s=" + id : "#d=" + code);
   $("#longnote").classList.toggle("hidden", !!id || !canSave());
   $("#linkbox").textContent = currentLink;
+  tellPlanner(currentLink);
   $("#hostnote").classList.toggle("hidden", onRealHost());
   // A QR code whenever the link is short enough to scan easily
   let svg = "";
