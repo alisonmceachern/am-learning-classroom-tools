@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spot On: label the parts of a photo, then test yourself</title>
+<meta name="description" content="Add hotspots to a photo of equipment or a software screen. Learners explore the parts, then name them. No sign-up, and your photo is never uploaded.">
+<style>
+:root{
+  --ink:#12343b; --ink2:#1d4a53; --cream:#fff8ec; --card:#ffffff; --line:#e6dccb;
+  --muted:#5f7175; --accent:#e2703a; --good:#2fa36b; --bad:#d64545; --gold:#ffd166;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:ui-rounded,"SF Pro Rounded","Nunito","Avenir Next",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:var(--cream);color:var(--ink);line-height:1.45;-webkit-text-size-adjust:100%}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.hidden{display:none!important}
+.wrap{max-width:860px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:2.3rem;margin:0;letter-spacing:-.02em;line-height:1.05}
+h2{font-size:1.25rem;margin:0 0 10px}
+.sub{color:var(--muted);margin:6px 0 0;font-size:1.05rem}
+.card{background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:18px;margin-top:18px;box-shadow:5px 5px 0 var(--ink)}
+.btn{border:2px solid var(--ink);background:#fff;border-radius:12px;padding:10px 16px;font-weight:700;box-shadow:3px 3px 0 var(--ink);transition:transform .08s,box-shadow .08s;text-decoration:none;display:inline-block}
+.btn:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.dark{background:var(--ink);color:#fff}
+.btn.small{padding:5px 10px;font-size:.85rem;box-shadow:2px 2px 0 var(--ink);border-radius:9px}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:focus-visible,.spot:focus-visible,.opt:focus-visible,.tab:focus-visible,.iconbtn:focus-visible{outline:3px solid #1f6feb;outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+label.f{display:block;font-weight:700;font-size:.9rem;margin:12px 0 4px}
+input[type=text],textarea{width:100%;border:2px solid var(--line);border-radius:10px;padding:9px 11px;background:#fffdf8}
+input[type=text]:focus,textarea:focus{outline:none;border-color:var(--ink)}
+details summary{cursor:pointer;font-weight:800;font-size:1.05rem}
+details ol{padding-left:22px;margin:10px 0}
+details li{margin:6px 0}
+.hint{font-size:.85rem;color:var(--muted);margin:6px 0 0}
+.err{color:var(--bad);font-weight:700;font-size:.9rem;margin-top:8px}
+.note{background:#fff3d6;border:2px dashed #d9a441;border-radius:12px;padding:10px 12px;font-size:.92rem;margin-top:12px}
+footer{margin-top:34px;font-size:.88rem;color:var(--muted);text-align:center}
+footer a{color:var(--ink);font-weight:700}
+
+/* the photo and its spots (maker and player) */
+.drop{border:2px dashed var(--ink);border-radius:14px;padding:28px 16px;text-align:center;background:#fffdf8}
+.drop.over{background:#fff3d6}
+.photo{position:relative;display:inline-block;max-width:100%;line-height:0;border-radius:12px;overflow:visible}
+.photo img{display:block;max-width:100%;height:auto;border-radius:12px;border:2px solid var(--ink);user-select:none;-webkit-user-drag:none}
+.photowrap{text-align:center}
+#stage.adding .photo img{cursor:crosshair}
+.spot{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:3px solid #fff;background:var(--accent);color:#fff;
+  font-weight:900;font-size:.95rem;line-height:1;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 2px 6px rgba(0,0,0,.45);touch-action:none}
+.spot.sel{background:var(--ink);transform:scale(1.15)}
+.spot.seen{background:var(--ink2)}
+.spot.now{background:var(--gold);color:var(--ink);animation:pulse 1.2s infinite}
+.spot.right{background:var(--good)}
+.spot.wrong{background:var(--bad)}
+.spot.blank{font-size:0}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,209,102,.9)}100%{box-shadow:0 0 0 16px rgba(255,209,102,0)}}
+@media (prefers-reduced-motion:reduce){.spot.now{animation:none;outline:4px solid var(--gold)}}
+.item{display:grid;grid-template-columns:34px 1fr auto;gap:8px 10px;align-items:start;border:2px solid var(--line);border-radius:14px;padding:10px;margin-top:10px;background:#fffdf8}
+.item.sel{border-color:var(--ink)}
+.item .n{width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center}
+.item .fields{display:grid;gap:6px}
+
+/* learner view */
+#play{position:fixed;inset:0;background:var(--ink);color:#fff;overflow:auto;z-index:20}
+#play .inner{max-width:900px;margin:0 auto;padding:14px 14px 34px}
+.topbar{display:flex;justify-content:space-between;align-items:center;font-weight:800;gap:8px;flex-wrap:wrap}
+.topbar h2{margin:0;font-size:1.2rem}
+.iconbtn{background:var(--ink2);border:none;color:#fff;border-radius:999px;padding:8px 14px;font-weight:700}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.tab{background:var(--ink2);border:2px solid transparent;color:#fff;border-radius:999px;padding:8px 16px;font-weight:800}
+.tab[aria-pressed=true]{background:var(--gold);color:var(--ink)}
+#play .photo img{border-color:#fff;max-height:58vh;width:auto}
+.panel{background:var(--ink2);border-radius:16px;padding:14px 16px;margin-top:12px;min-height:96px}
+.panel .ask{font-size:1.3rem;font-weight:900;line-height:1.2;margin:0 0 4px}
+.panel p{margin:4px 0}
+.soft{color:#bcd3d6}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+@media (max-width:560px){.opts{grid-template-columns:1fr}}
+.opt{background:var(--cream);color:var(--ink);border:none;border-radius:12px;padding:12px;font-weight:800;text-align:left;box-shadow:0 4px 0 rgba(0,0,0,.3)}
+.opt:disabled{cursor:default;opacity:.55}
+.opt.right{background:var(--good);color:#fff;opacity:1}
+.opt.wrong{background:var(--bad);color:#fff;opacity:1}
+.go{background:var(--accent);color:#fff;border:none;border-radius:14px;padding:12px 18px;font-size:1.05rem;font-weight:900;box-shadow:0 5px 0 #a94e24;margin-top:10px}
+.go:active{transform:translateY(3px);box-shadow:0 2px 0 #a94e24}
+.score{font-size:3rem;font-weight:900;line-height:1;color:var(--gold)}
+.playfoot{font-size:.8rem;color:#9fb9bd;text-align:center;margin-top:22px}
+.playfoot a{color:#fff}
+@media print{#play,.noprint{display:none!important}}
+</style>
+</head>
+<body>
+<script type="application/json" id="spot-data">null</script>
+
+<div class="wrap" id="maker">
+  <h1>Spot On</h1>
+  <p class="sub">Add hotspots to a photo of equipment or a software screen. Your group explores the parts, then names them.</p>
+
+  <div class="card">
+    <details id="guide">
+      <summary>How to use this with a group</summary>
+      <ol>
+        <li><strong>Make it.</strong> Add a photo, click each part you want people to learn, and type its name. A short note is optional.</li>
+        <li><strong>Run it on the big screen.</strong> Choose <em>Preview</em>, or open the file you downloaded. Start in <em>Explore</em> and walk through the parts together.</li>
+        <li><strong>Test.</strong> Switch to <em>Name it</em> or <em>Find it</em> and have people call out answers, or play in teams.</li>
+        <li><strong>Send it.</strong> Email the downloaded file, or post it where your learners can get it. It opens in any browser and works offline.</li>
+      </ol>
+      <p class="hint">Your photo stays on your computer. Nothing is uploaded, so there is no link or QR code for this tool: you share the file.</p>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>Your photo</h2>
+    <div class="note hidden" id="bignote">This photo is too big for your browser to remember. Download the activity file before you close this page, or your work will be lost.</div>
+    <div class="drop" id="drop">
+      <p style="margin:0 0 10px"><strong>Add a photo or a screenshot.</strong><br><span class="hint">Choose a file, drag one here, or paste from your clipboard.</span></p>
+      <div class="row" style="justify-content:center">
+        <button class="btn primary" id="pick" type="button">Choose a photo</button>
+        <button class="btn" id="openfile" type="button">Open an activity file</button>
+      </div>
+      <input type="file" id="file" accept="image/*" class="hidden">
+      <input type="file" id="actfile" accept=".html,text/html" class="hidden">
+      <div class="err hidden" id="imgerr" role="alert"></div>
+    </div>
+    <div id="stage" class="hidden">
+      <p class="hint" id="stagehint" style="margin:0 0 10px">Click the photo to add a spot. Drag a spot to move it, or select it and use the arrow keys.</p>
+      <div class="photowrap"><div class="photo" id="photo"><img id="img" alt=""></div></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn small" id="addspot" type="button">+ Add a spot</button>
+        <button class="btn small" id="swap" type="button">Change the photo</button>
+        <button class="btn small" id="startover" type="button">Start over</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card hidden" id="details">
+    <h2>Name the parts</h2>
+    <label class="f" for="title">Title</label>
+    <input type="text" id="title" maxlength="80" placeholder="e.g. Parts of the fire extinguisher">
+    <label class="f" for="alt">Describe the photo in a few words <span class="hint">(for people using a screen reader)</span></label>
+    <input type="text" id="alt" maxlength="160" placeholder="e.g. A red fire extinguisher mounted on a wall">
+    <div id="list"></div>
+    <p class="hint" id="count"></p>
+  </div>
+
+  <div class="card hidden" id="share">
+    <h2>Use it</h2>
+    <div class="row">
+      <button class="btn dark" id="preview" type="button">Preview</button>
+      <button class="btn primary" id="download" type="button">Download the activity file</button>
+    </div>
+    <p class="hint">The file holds your photo and your spots. Open it to run the activity, send it to learners, or bring it back here with "Open an activity file" to edit it.</p>
+    <div class="err hidden" id="shareerr" role="alert"></div>
+  </div>
+
+  <footer>A free tool from <a href="https://amlearning.ca" target="_blank" rel="noopener">AM Learning</a>. &copy; <span id="yr"></span> McEachern &amp; Associates Consulting Inc.</footer>
+</div>
+
+<div id="play" class="hidden" role="dialog" aria-modal="true" aria-label="Spot On activity">
+  <div class="inner">
+    <div class="topbar"><h2 id="ptitle"></h2><button class="iconbtn hidden" id="exit" type="button">Exit preview</button></div>
+    <div class="tabs" role="group" aria-label="What to do">
+      <button class="tab" data-mode="explore" type="button">Explore</button>
+      <button class="tab" data-mode="name" type="button">Name it</button>
+      <button class="tab" data-mode="find" type="button">Find it</button>
+    </div>
+    <div class="photowrap"><div class="photo" id="pphoto"><img id="pimg" alt=""></div></div>
+    <div class="panel" id="panel" aria-live="polite"></div>
+    <div class="playfoot">Made with Spot On, a free tool from <a href="https://amlearning.ca" target="_blank" rel="noopener">AM Learning</a></div>
+  </div>
+</div>
+
+<script>
+/* Capture this page before anything changes it: the downloaded activity file is a copy with the activity written in. */
+const PAGE = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+const SLOT_OPEN = '<script type="application/json" id="spot-data">', SLOT_CLOSE = "</" + "script>";
+const MAX_SPOTS = 20, MAX_SIDE = 1600, DRAFT = "spoton_draft_v1";
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clean = (t, n) => String(t == null ? "" : t).replace(/\s+/g, " ").trim().slice(0, n);
+const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+$("#yr").textContent = new Date().getFullYear();
+
+/* An activity: { t: title, a: photo description, img: the photo as a data URL, s: [[x%, y%, name, note]] } */
+let act = { t: "", a: "", img: "", s: [] }, sel = -1;
+
+function checkAct(o) {
+  if (!o || typeof o !== "object" || typeof o.img !== "string" || !/^data:image\/(jpeg|png|svg\+xml)[;,]/.test(o.img) || !Array.isArray(o.s)) throw new Error("bad");
+  return { t: clean(o.t, 80), a: clean(o.a, 160), img: o.img,
+    s: o.s.slice(0, MAX_SPOTS).filter((p) => Array.isArray(p)).map((p) => [Math.min(100, Math.max(0, +p[0] || 0)), Math.min(100, Math.max(0, +p[1] || 0)), clean(p[2], 60), clean(p[3], 200)]) };
+}
+function saveDraft() {
+  try { localStorage.setItem(DRAFT, JSON.stringify(act)); $("#bignote").classList.add("hidden"); }
+  catch (e) { try { localStorage.removeItem(DRAFT); } catch (e2) {} if (act.img) $("#bignote").classList.remove("hidden"); }
+}
+
+/* ---------- maker ---------- */
+function showErr(id, msg) { const e = $(id); e.textContent = msg || ""; e.classList.toggle("hidden", !msg); }
+function loadPhoto(file) {
+  showErr("#imgerr", "");
+  if (!file || !/^image\//.test(file.type)) return showErr("#imgerr", "That file is not a picture. Choose a photo or a screenshot.");
+  const url = URL.createObjectURL(file), im = new Image();
+  im.onload = () => {
+    const k = Math.min(1, MAX_SIDE / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.round(im.naturalWidth * k), h = Math.round(im.naturalHeight * k);
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h);
+    URL.revokeObjectURL(url);
+    act.img = c.toDataURL("image/jpeg", 0.85); saveDraft(); render();
+  };
+  im.onerror = () => { URL.revokeObjectURL(url); showErr("#imgerr", "We could not read that picture. Try a JPG or PNG file."); };
+  im.src = url;
+}
+function readActivityFile(file) {
+  showErr("#imgerr", "");
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const txt = String(r.result), a = txt.indexOf(SLOT_OPEN), b = txt.indexOf(SLOT_CLOSE, a);
+      if (a < 0 || b < 0) throw new Error("bad");
+      act = checkAct(JSON.parse(txt.slice(a + SLOT_OPEN.length, b))); sel = -1; saveDraft(); render();
+    } catch (e) { showErr("#imgerr", "That is not a Spot On activity file."); }
+  };
+  r.readAsText(file);
+}
+function spotButton(p, i, cls) {
+  const b = document.createElement("button"); b.type = "button"; b.className = "spot" + (cls ? " " + cls : "");
+  b.style.left = p[0] + "%"; b.style.top = p[1] + "%"; b.textContent = i + 1; b.dataset.i = i; return b;
+}
+function render() {
+  const has = !!act.img;
+  $("#drop").classList.toggle("hidden", has); $("#stage").classList.toggle("hidden", !has);
+  $("#details").classList.toggle("hidden", !has); $("#share").classList.toggle("hidden", !has);
+  if (!has) return;
+  if ($("#img").getAttribute("src") !== act.img) $("#img").src = act.img;
+  $("#img").alt = act.a || "Your photo";
+  if (document.activeElement !== $("#title")) $("#title").value = act.t;
+  if (document.activeElement !== $("#alt")) $("#alt").value = act.a;
+  drawSpots(); drawList();
+  const full = act.s.length >= MAX_SPOTS;
+  $("#stage").classList.toggle("adding", !full); $("#addspot").disabled = full;
+  $("#count").textContent = act.s.length ? act.s.length + " of " + MAX_SPOTS + " spots." + (full ? " That is the most one photo can hold." : "") : "No spots yet. Click a part of the photo to add the first one.";
+  const named = act.s.filter((p) => p[2]).length;
+  showErr("#shareerr", act.s.length && named < act.s.length ? "Give every spot a name before you share this. " + (act.s.length - named) + " still need one." : "");
+}
+function drawSpots() {
+  const ph = $("#photo"); ph.querySelectorAll(".spot").forEach((x) => x.remove());
+  act.s.forEach((p, i) => {
+    const b = spotButton(p, i, i === sel ? "sel" : ""); b.setAttribute("aria-label", "Spot " + (i + 1) + (p[2] ? ": " + p[2] : "") + ". Drag or use the arrow keys to move it.");
+    b.addEventListener("pointerdown", (e) => startDrag(e, i));
+    b.addEventListener("keydown", (e) => {
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return;
+      e.preventDefault(); p[0] = Math.min(100, Math.max(0, p[0] + d[0])); p[1] = Math.min(100, Math.max(0, p[1] + d[1])); b.style.left = p[0] + "%"; b.style.top = p[1] + "%"; saveDraft();
+    });
+    b.addEventListener("focus", () => { if (sel !== i) { sel = i; markSel(); } });
+    ph.append(b);
+  });
+}
+function markSel() {
+  $("#photo").querySelectorAll(".spot").forEach((x) => x.classList.toggle("sel", +x.dataset.i === sel));
+  $("#list").querySelectorAll(".item").forEach((x) => x.classList.toggle("sel", +x.dataset.i === sel));
+}
+function drawList() {
+  const list = $("#list"), keep = document.activeElement && list.contains(document.activeElement) ? [document.activeElement.dataset.k, document.activeElement.selectionStart] : null;
+  list.innerHTML = act.s.map((p, i) => `<div class="item${i === sel ? " sel" : ""}" data-i="${i}">
+    <div class="n" aria-hidden="true">${i + 1}</div>
+    <div class="fields">
+      <input type="text" data-k="n${i}" data-i="${i}" data-f="2" maxlength="60" value="${esc(p[2])}" placeholder="Name of this part" aria-label="Name of spot ${i + 1}">
+      <input type="text" data-k="t${i}" data-i="${i}" data-f="3" maxlength="200" value="${esc(p[3])}" placeholder="A short note (optional), e.g. what it does" aria-label="Note for spot ${i + 1}">
+    </div>
+    <button class="btn small" type="button" data-del="${i}" aria-label="Remove spot ${i + 1}">Remove</button>
+  </div>`).join("");
+  if (keep) { const el = list.querySelector('[data-k="' + keep[0] + '"]'); if (el) { el.focus(); try { el.setSelectionRange(keep[1], keep[1]); } catch (e) {} } }
+}
+function addSpot(x, y) {
+  if (act.s.length >= MAX_SPOTS) return;
+  act.s.push([Math.round(x * 10) / 10, Math.round(y * 10) / 10, "", ""]); sel = act.s.length - 1; saveDraft(); render();
+  const el = $('#list [data-k="n' + sel + '"]'); if (el) el.focus({ preventScroll: true });
+}
+function pct(e) { const r = $("#img").getBoundingClientRect(); return [Math.min(100, Math.max(0, (e.clientX - r.left) / r.width * 100)), Math.min(100, Math.max(0, (e.clientY - r.top) / r.height * 100))]; }
+function startDrag(e, i) {
+  e.preventDefault(); const b = e.currentTarget, p = act.s[i]; sel = i; markSel(); b.focus({ preventScroll: true });
+  try { b.setPointerCapture(e.pointerId); } catch (e2) {}
+  const move = (ev) => { const [x, y] = pct(ev); p[0] = Math.round(x * 10) / 10; p[1] = Math.round(y * 10) / 10; b.style.left = p[0] + "%"; b.style.top = p[1] + "%"; };
+  const up = () => { b.removeEventListener("pointermove", move); b.removeEventListener("pointerup", up); b.removeEventListener("pointercancel", up); saveDraft(); };
+  b.addEventListener("pointermove", move); b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up);
+}
+$("#img").addEventListener("click", (e) => { const [x, y] = pct(e); addSpot(x, y); });
+$("#addspot").addEventListener("click", () => addSpot(50, 50));
+$("#list").addEventListener("input", (e) => { const t = e.target; if (!t.dataset.f) return; act.s[+t.dataset.i][+t.dataset.f] = t.value.slice(0, +t.maxLength); saveDraft();
+  const named = act.s.filter((p) => clean(p[2], 60)).length; showErr("#shareerr", named < act.s.length ? "Give every spot a name before you share this. " + (act.s.length - named) + " still need one." : ""); });
+$("#list").addEventListener("focusin", (e) => { const i = e.target.dataset.i; if (i != null && +i !== sel) { sel = +i; markSel(); } });
+$("#list").addEventListener("click", (e) => { const d = e.target.dataset.del; if (d == null) return; act.s.splice(+d, 1); sel = -1; saveDraft(); render(); });
+$("#title").addEventListener("input", (e) => { act.t = e.target.value; saveDraft(); });
+$("#alt").addEventListener("input", (e) => { act.a = e.target.value; $("#img").alt = act.a || "Your photo"; saveDraft(); });
+$("#pick").addEventListener("click", () => $("#file").click());
+$("#swap").addEventListener("click", () => $("#file").click());
+$("#file").addEventListener("change", (e) => { loadPhoto(e.target.files[0]); e.target.value = ""; });
+$("#openfile").addEventListener("click", () => $("#actfile").click());
+$("#actfile").addEventListener("change", (e) => { if (e.target.files[0]) readActivityFile(e.target.files[0]); e.target.value = ""; });
+$("#startover").addEventListener("click", () => { if (!act.s.length || confirm("Remove the photo and all its spots?")) { act = { t: "", a: "", img: "", s: [] }; sel = -1; try { localStorage.removeItem(DRAFT); } catch (e) {} $("#bignote").classList.add("hidden"); render(); } });
+const drop = $("#drop");
+["dragenter", "dragover"].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => { const f = e.dataTransfer.files[0]; if (!f) return; if (/html/.test(f.type) || /\.html?$/i.test(f.name)) readActivityFile(f); else loadPhoto(f); });
+document.addEventListener("paste", (e) => { if (act.img || !$("#play").classList.contains("hidden")) return; const it = [...(e.clipboardData ? e.clipboardData.items : [])].find((x) => /^image\//.test(x.type)); if (it) loadPhoto(it.getAsFile()); });
+
+function ready() {
+  const a = checkAct(act); a.s = a.s.filter((p) => p[2]);
+  if (!a.s.length) { showErr("#shareerr", "Add at least one spot and give it a name."); return null; }
+  if (a.s.length < act.s.length) { showErr("#shareerr", "Give every spot a name before you share this."); return null; }
+  return a;
+}
+$("#preview").addEventListener("click", () => { const a = ready(); if (a) openPlayer(a, true); });
+$("#download").addEventListener("click", () => {
+  const a = ready(); if (!a) return;
+  const at = PAGE.indexOf(SLOT_OPEN), end = PAGE.indexOf(SLOT_CLOSE, at);
+  /* "<" is written as \u003c so nothing typed into a name can end the data block early */
+  const html = PAGE.slice(0, at + SLOT_OPEN.length) + JSON.stringify(a).replace(/</g, "\\u003c") + PAGE.slice(end);
+  const name = (a.t || "spot-on-activity").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50) || "spot-on-activity";
+  const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([html], { type: "text/html" })); link.download = name + ".html";
+  document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+});
+
+/* ---------- learner view ---------- */
+let P = null;
+function openPlayer(a, preview) {
+  P = { a, preview, mode: "explore", seen: new Set(), cur: -1 };
+  $("#ptitle").textContent = a.t || "Spot On"; $("#pimg").src = a.img; $("#pimg").alt = a.a || "The photo for this activity";
+  $("#exit").classList.toggle("hidden", !preview); $("#play").classList.remove("hidden"); $("#maker").classList.toggle("hidden", !preview);
+  document.querySelectorAll(".tab").forEach((t) => { const need = t.dataset.mode === "explore" ? 1 : 2; t.classList.toggle("hidden", a.s.length < need); });
+  setMode("explore"); window.scrollTo(0, 0);
+}
+$("#exit").addEventListener("click", () => { $("#play").classList.add("hidden"); P = null; });
+document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => setMode(t.dataset.mode)));
+function setMode(m) {
+  P.mode = m; document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-pressed", t.dataset.mode === m));
+  if (m === "explore") { P.cur = -1; drawExplore(); }
+  else { P.order = shuffle(P.a.s.map((_, i) => i)); P.pos = 0; P.score = 0; P.missed = []; P.tries = 0; P.done = false; m === "name" ? drawName() : drawFind(); }
+}
+function pspots(make) {
+  const ph = $("#pphoto"); ph.querySelectorAll(".spot").forEach((x) => x.remove());
+  P.a.s.forEach((p, i) => { const b = make(p, i); if (b) ph.append(b); });
+}
+function drawExplore() {
+  const s = P.a.s;
+  pspots((p, i) => { const b = spotButton(p, i, i === P.cur ? "now" : P.seen.has(i) ? "seen" : ""); b.setAttribute("aria-label", "Spot " + (i + 1) + (P.seen.has(i) ? ": " + p[2] : "")); b.addEventListener("click", () => { P.cur = i; P.seen.add(i); drawExplore(); }); return b; });
+  if (P.cur < 0) { $("#panel").innerHTML = `<p class="ask">Tap a number to see what it is.</p><p class="soft">${s.length} ${s.length === 1 ? "part" : "parts"} to explore.</p>`; return; }
+  const p = s[P.cur], all = P.seen.size === s.length;
+  $("#panel").innerHTML = `<p class="soft">Number ${P.cur + 1}</p><p class="ask">${esc(p[2])}</p>${p[3] ? `<p>${esc(p[3])}</p>` : ""}
+    <p class="soft">${P.seen.size} of ${s.length} explored.${all && s.length > 1 ? " You have seen them all. Ready to test yourself?" : ""}</p>
+    <div class="row">${s.length > 1 ? `<button class="go" id="nx" type="button">Next part</button>` : ""}${all && s.length > 1 ? `<button class="go" id="tst" type="button">Name it</button>` : ""}</div>`;
+  if ($("#nx")) $("#nx").addEventListener("click", () => { P.cur = (P.cur + 1) % s.length; P.seen.add(P.cur); drawExplore(); });
+  if ($("#tst")) $("#tst").addEventListener("click", () => setMode("name"));
+}
+function finish(kind) {
+  const n = P.order.length;
+  pspots((p, i) => { const b = spotButton(p, i, P.missed.includes(i) ? "wrong" : "right"); b.disabled = true; b.setAttribute("aria-label", "Spot " + (i + 1) + ": " + p[2]); return b; });
+  $("#panel").innerHTML = `<p class="score">${P.score} / ${n}</p><p class="ask">${P.score === n ? "All of them. Well done." : P.score >= n / 2 ? "Good work." : "Keep at it."}</p>
+    ${P.missed.length ? `<p>Worth another look: ${P.missed.map((i) => esc(i + 1 + ". " + P.a.s[i][2])).join(", ")}</p>` : ""}
+    <div class="row"><button class="go" id="again" type="button">Try again</button><button class="go" id="back" type="button">Back to Explore</button></div>`;
+  $("#again").addEventListener("click", () => setMode(kind)); $("#back").addEventListener("click", () => setMode("explore"));
+}
+function drawName() {
+  if (P.pos >= P.order.length) return finish("name");
+  const s = P.a.s, cur = P.order[P.pos], right = s[cur][2];
+  const others = shuffle([...new Set(s.map((p) => p[2]).filter((n) => n !== right))]).slice(0, 3), opts = shuffle([right, ...others]);
+  pspots((p, i) => { const b = spotButton(p, i, i === cur ? "now" : ""); b.disabled = true; b.setAttribute("aria-label", "Spot " + (i + 1)); return b; });
+  $("#panel").innerHTML = `<p class="soft">Question ${P.pos + 1} of ${P.order.length}</p><p class="ask">What is number ${cur + 1}?</p>
+    <div class="opts">${opts.map((o) => `<button class="opt" type="button">${esc(o)}</button>`).join("")}</div><div id="fb"></div>`;
+  $("#panel").querySelectorAll(".opt").forEach((b) => b.addEventListener("click", () => {
+    const ok = b.textContent === right; if (ok) P.score++; else P.missed.push(cur);
+    $("#panel").querySelectorAll(".opt").forEach((x) => { x.disabled = true; if (x.textContent === right) x.classList.add("right"); else if (x === b) x.classList.add("wrong"); });
+    $("#fb").innerHTML = `<p><strong>${ok ? "✓ Right." : "✗ Not quite. It is " + esc(right) + "."}</strong>${s[cur][3] ? " " + esc(s[cur][3]) : ""}</p><button class="go" id="nx" type="button">${P.pos + 1 < P.order.length ? "Next" : "See my score"}</button>`;
+    $("#nx").addEventListener("click", () => { P.pos++; drawName(); }); $("#nx").focus();
+  }));
+}
+function drawFind(msg) {
+  if (P.pos >= P.order.length) return finish("find");
+  const s = P.a.s, cur = P.order[P.pos], foundSoFar = P.order.slice(0, P.pos);
+  pspots((p, i) => {
+    const found = foundSoFar.includes(i), b = spotButton(p, i, found ? (P.missed.includes(i) ? "seen" : "right") : P.done && i === cur ? "now" : "blank");
+    b.setAttribute("aria-label", found || (P.done && i === cur) ? "Spot " + (i + 1) + ": " + p[2] : "An unnamed spot");
+    if (found || P.done) b.disabled = true;
+    else b.addEventListener("click", () => {
+      if (i === cur) { if (P.tries === 0) P.score++; else P.missed.push(cur); P.done = true; drawFind("✓ Right." + (s[cur][3] ? " " + s[cur][3] : "")); }
+      else if (++P.tries >= 2) { P.missed.push(cur); P.done = true; drawFind("✗ It is the one that is flashing."); }
+      else drawFind("✗ Not that one. Try once more.");
+    });
+    return b;
+  });
+  $("#panel").innerHTML = `<p class="soft">Question ${P.pos + 1} of ${P.order.length}</p><p class="ask">Tap: ${esc(s[cur][2])}</p>${msg ? `<p><strong>${esc(msg)}</strong></p>` : ""}
+    ${P.done ? `<button class="go" id="nx" type="button">${P.pos + 1 < P.order.length ? "Next" : "See my score"}</button>` : ""}`;
+  if ($("#nx")) { $("#nx").addEventListener("click", () => { P.pos++; P.tries = 0; P.done = false; drawFind(); }); $("#nx").focus(); }
+}
+
+/* a built-in sample, drawn here so it needs no photo */
+function sample() {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600"><rect width="800" height="600" fill="#f4efe6"/><rect x="0" y="520" width="800" height="80" fill="#d8cfc0"/>
+<rect x="300" y="210" width="200" height="330" rx="34" fill="#c8362e"/><rect x="300" y="300" width="200" height="110" fill="#f7f3ea"/><rect x="322" y="322" width="156" height="12" fill="#b9b2a4"/><rect x="322" y="346" width="120" height="12" fill="#b9b2a4"/><rect x="322" y="370" width="140" height="12" fill="#b9b2a4"/>
+<rect x="368" y="150" width="64" height="70" rx="8" fill="#3b3f45"/><path d="M360 150 L520 110 L528 132 L432 170 Z" fill="#24272b"/><path d="M372 176 L520 176 L520 196 L372 196 Z" fill="#4b5057"/>
+<circle cx="340" cy="178" r="26" fill="#fff" stroke="#24272b" stroke-width="6"/><path d="M340 178 L352 164" stroke="#2fa36b" stroke-width="5"/>
+<circle cx="452" cy="140" r="13" fill="none" stroke="#e0a800" stroke-width="6"/><path d="M440 148 L410 160" stroke="#e0a800" stroke-width="5"/>
+<path d="M432 205 C560 215 590 300 580 420" fill="none" stroke="#24272b" stroke-width="20" stroke-linecap="round"/><path d="M566 410 L596 410 L606 470 L556 470 Z" fill="#24272b"/></svg>`;
+  return { t: "Parts of a fire extinguisher", a: "A drawing of a red fire extinguisher with a hose", img: "data:image/svg+xml;base64," + btoa(svg), s: [
+    [56.5, 23.3, "Safety pin", "Pull it out before you squeeze the handle."],
+    [63.5, 20.5, "Handle", "Squeeze to release the extinguishing agent."],
+    [42.5, 29.7, "Pressure gauge", "The needle should sit in the green zone."],
+    [72.5, 52, "Hose", "Points the agent where you need it."],
+    [72.6, 74, "Nozzle", "Aim it at the base of the fire."],
+    [50, 78, "Cylinder", "Holds the extinguishing agent under pressure."]] };
+}
+
+/* start: an activity file opens straight into the activity; the website opens the maker */
+(function start() {
+  let built = null;
+  try { built = JSON.parse($("#spot-data").textContent); } catch (e) {}
+  if (built) { try { openPlayer(checkAct(built), false); return; } catch (e) {} }
+  if (/[#&]sample\b/.test(location.hash)) { openPlayer(sample(), false); return; }
+  try { const d = JSON.parse(localStorage.getItem(DRAFT) || "null"); if (d) act = checkAct(d); } catch (e) {}
+  render();
+  if (location.hash === "#guide") { $("#guide").open = true; $("#guide").scrollIntoView(); }
+})();
+</script>
+</body>
+</html>
