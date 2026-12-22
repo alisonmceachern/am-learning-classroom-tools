@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pinpoint: a scavenger hunt through any document</title>
+<meta name="description" content="Turn a PDF, such as a policy, into a scavenger hunt. People read a question, find where the document answers it, and drop a pin. No sign-up, and your document is never uploaded.">
+<style>
+:root{
+  --ink:#12343b; --ink2:#1d4a53; --cream:#fff8ec; --card:#ffffff; --line:#e6dccb;
+  --muted:#5f7175; --accent:#e2703a; --good:#2fa36b; --bad:#d64545; --gold:#ffd166;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:ui-rounded,"SF Pro Rounded","Nunito","Avenir Next",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:var(--cream);color:var(--ink);line-height:1.45;-webkit-text-size-adjust:100%}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.hidden{display:none!important}
+.wrap{max-width:860px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:2.3rem;margin:0;letter-spacing:-.02em;line-height:1.05}
+h2{font-size:1.25rem;margin:0 0 10px}
+.sub{color:var(--muted);margin:6px 0 0;font-size:1.05rem}
+.card{background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:18px;margin-top:18px;box-shadow:5px 5px 0 var(--ink)}
+.btn{border:2px solid var(--ink);background:#fff;border-radius:12px;padding:10px 16px;font-weight:700;box-shadow:3px 3px 0 var(--ink);transition:transform .08s,box-shadow .08s;text-decoration:none;display:inline-block}
+.btn:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.dark{background:var(--ink);color:#fff}
+.btn.small{padding:5px 10px;font-size:.85rem;box-shadow:2px 2px 0 var(--ink);border-radius:9px}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:focus-visible,.spot:focus-visible,.opt:focus-visible,.tab:focus-visible,.iconbtn:focus-visible{outline:3px solid #1f6feb;outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+label.f{display:block;font-weight:700;font-size:.9rem;margin:12px 0 4px}
+input[type=text],textarea{width:100%;border:2px solid var(--line);border-radius:10px;padding:9px 11px;background:#fffdf8}
+input[type=text]:focus,textarea:focus{outline:none;border-color:var(--ink)}
+details summary{cursor:pointer;font-weight:800;font-size:1.05rem}
+details ol{padding-left:22px;margin:10px 0}
+details li{margin:6px 0}
+.hint{font-size:.85rem;color:var(--muted);margin:6px 0 0}
+.err{color:var(--bad);font-weight:700;font-size:.9rem;margin-top:8px}
+.note{background:#fff3d6;border:2px dashed #d9a441;border-radius:12px;padding:10px 12px;font-size:.92rem;margin-top:12px}
+footer{margin-top:34px;font-size:.88rem;color:var(--muted);text-align:center}
+footer a{color:var(--ink);font-weight:700}
+
+
+/* the document: pages, answer boxes and pins */
+.drop{border:2px dashed var(--ink);border-radius:14px;padding:28px 16px;text-align:center;background:#fffdf8}
+.drop.over{background:#fff3d6}
+.pages{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;justify-items:center}
+.page{position:relative;line-height:0;max-width:100%;width:900px}
+.page img{display:block;width:100%;height:auto;border:2px solid var(--ink);border-radius:6px;background:#fff;user-select:none;-webkit-user-drag:none}
+.page .pn{position:absolute;right:8px;top:8px;line-height:1.2;background:var(--ink);color:#fff;border-radius:999px;font-size:.75rem;font-weight:800;padding:2px 9px;opacity:.85;pointer-events:none}
+#docbox{max-height:78vh;overflow:auto;border:2px solid var(--line);border-radius:12px;padding:12px;background:#efe7d8}
+#docbox.armed .page{cursor:crosshair;touch-action:none}
+.zone{position:absolute;border:3px solid var(--accent);background:rgba(226,112,58,.16);border-radius:6px;padding:0;line-height:1}
+.zone b{position:absolute;left:-3px;top:-3px;background:var(--accent);color:#fff;font-size:.8rem;font-weight:900;border-radius:6px 0 6px 0;padding:3px 7px}
+.zone.sel{border-color:var(--ink);background:rgba(18,52,59,.14)}.zone.sel b{background:var(--ink)}
+.zone.right{border-color:var(--good);background:rgba(47,163,107,.22);pointer-events:none}
+.zone.show{border-color:#b7791f;background:rgba(255,209,102,.4);pointer-events:none;animation:blink 1s 4}
+@keyframes blink{50%{background:rgba(255,209,102,.05)}}
+@media (prefers-reduced-motion:reduce){.zone.show{animation:none}}
+.pin{position:absolute;width:34px;height:34px;margin:-34px 0 0 -17px;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.item{border:2px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;background:#fffdf8;display:grid;grid-template-columns:34px 1fr;gap:8px 10px}
+.item.sel{border-color:var(--ink)}
+.item .n{width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center}
+.item .fields{display:grid;gap:6px}
+.item .state{font-size:.88rem;font-weight:700}
+.item .state.todo{color:var(--bad)}
+.armbar{position:sticky;top:0;z-index:3;background:var(--gold);border:2px solid var(--ink);border-radius:12px;padding:8px 12px;font-weight:800;margin-bottom:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+/* learner view */
+#play{position:fixed;inset:0;background:var(--ink);color:#fff;overflow:auto;z-index:20}
+#bar{position:sticky;top:0;z-index:5;background:var(--ink2);border-bottom:3px solid var(--gold);padding:10px 14px;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+#bar .in{max-width:900px;margin:0 auto}
+#bar .top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.85rem;font-weight:800;color:#bcd3d6}
+#bar .ask{font-size:1.2rem;font-weight:900;line-height:1.25;margin:4px 0}
+#bar p{margin:4px 0}
+.iconbtn{background:var(--ink);border:none;color:#fff;border-radius:999px;padding:6px 12px;font-weight:700}
+.go{background:var(--accent);color:#fff;border:none;border-radius:12px;padding:9px 16px;font-size:1rem;font-weight:900;box-shadow:0 4px 0 #a94e24;margin-top:4px}
+.go:active{transform:translateY(3px);box-shadow:0 1px 0 #a94e24}
+.go:disabled{opacity:.45;cursor:default}
+.score{font-size:2.4rem;font-weight:900;line-height:1;color:var(--gold)}
+#pdoc{padding:14px}
+#pdoc .page img{border-color:#fff}
+#pdoc.live .page{cursor:crosshair}
+.playfoot{font-size:.8rem;color:#9fb9bd;text-align:center;margin:8px 0 26px}
+.playfoot a{color:#fff}
+@media print{#play,.noprint{display:none!important}}
+</style>
+</head>
+<body>
+<script type="application/json" id="pin-data">null</script>
+
+<div class="wrap" id="maker">
+  <h1>Pinpoint</h1>
+  <p class="sub">Turn a document into a scavenger hunt. People read a question, find where the document answers it, and drop a pin there.</p>
+
+  <div class="card">
+    <details id="guide">
+      <summary>How to use this with a group</summary>
+      <ol>
+        <li><strong>Make it.</strong> Add a PDF, such as a policy or a procedure. Write a question, then drag a box around the place in the document that answers it.</li>
+        <li><strong>Send it.</strong> Download the activity file and email it or post it where your learners can get it. It opens in any browser and works offline.</li>
+        <li><strong>Hunt.</strong> People work on their own or in pairs: read the question, scroll to find the answer, tap to drop a pin, and check it. They get two tries, then the answer is shown.</li>
+        <li><strong>Or run it together.</strong> Open the file on the big screen and have the group tell you where to scroll and where to pin.</li>
+      </ol>
+      <p class="hint">Your document stays on your computer. Nothing is uploaded, so there is no link or QR code for this tool: you share the file. The pages are saved as pictures, so people cannot search the text for the answer.</p>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>Your document</h2>
+    <div class="note hidden" id="bignote">Your browser could not keep a copy of this work. Download the activity file before you close this page.</div>
+    <div class="drop" id="drop">
+      <p style="margin:0 0 10px"><strong>Add a PDF.</strong><br><span class="hint">Choose a file or drag one here. Up to 30 pages.</span></p>
+      <div class="row" style="justify-content:center">
+        <button class="btn primary" id="pick" type="button">Choose a PDF</button>
+        <button class="btn" id="openfile" type="button">Open an activity file</button>
+      </div>
+      <input type="file" id="file" accept="application/pdf,.pdf" class="hidden">
+      <input type="file" id="actfile" accept=".html,text/html" class="hidden">
+      <p class="hint hidden" id="busy" role="status"></p>
+      <div class="err hidden" id="docerr" role="alert"></div>
+    </div>
+    <div id="docinfo" class="hidden">
+      <p id="pagecount" style="margin:0 0 10px;font-weight:700"></p>
+      <div class="row">
+        <button class="btn small" id="swap" type="button">Use a different PDF</button>
+        <button class="btn small" id="startover" type="button">Start over</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card hidden" id="qcard">
+    <h2>Your questions</h2>
+    <label class="f" for="title">Title</label>
+    <input type="text" id="title" maxlength="80" placeholder="e.g. Find it in the travel policy">
+    <div id="list"></div>
+    <div class="row" style="margin-top:12px"><button class="btn small" id="addq" type="button">+ Add a question</button><span class="hint" id="count" style="margin:0"></span></div>
+  </div>
+
+  <div class="card hidden" id="doccard">
+    <h2>Mark the answers</h2>
+    <p class="hint" style="margin:0 0 10px">Choose "Mark the answer" on a question, then drag a box around the place that answers it. A box can be dragged again to redo it.</p>
+    <div class="armbar hidden" id="armbar"><span id="armtext"></span><button class="btn small" id="disarm" type="button">Done</button></div>
+    <div id="docbox"><div class="pages" id="pages"></div></div>
+  </div>
+
+  <div class="card hidden" id="share">
+    <h2>Use it</h2>
+    <div class="row">
+      <button class="btn dark" id="preview" type="button">Preview</button>
+      <button class="btn primary" id="download" type="button">Download the activity file</button>
+    </div>
+    <p class="hint">The file holds your pages and your questions. Open it to run the hunt, send it to learners, or bring it back here with "Open an activity file" to edit it.</p>
+    <div class="err hidden" id="shareerr" role="alert"></div>
+  </div>
+
+  <footer>A free tool from <a href="https://amlearning.ca" target="_blank" rel="noopener">AM Learning</a>. &copy; <span id="yr"></span> McEachern &amp; Associates Consulting Inc.</footer>
+</div>
+
+<div id="play" class="hidden" role="dialog" aria-modal="true" aria-label="Pinpoint activity">
+  <div id="bar"><div class="in" id="barin" aria-live="polite"></div></div>
+  <div id="pdoc"><div class="pages" id="ppages"></div></div>
+  <div class="playfoot">Made with Pinpoint, a free tool from <a href="https://amlearning.ca" target="_blank" rel="noopener">AM Learning</a></div>
+</div>
+
+<script>
+/* Capture this page before anything changes it: the downloaded activity file is a copy with the activity written in. */
+const PAGE = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+const SLOT_OPEN = '<script type="application/json" id="pin-data">', SLOT_CLOSE = "</" + "script>";
+const MAX_PAGES = 30, MAX_Q = 15, PAGE_W = 1100, SLACK = 1.5;
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clean = (t, n) => String(t == null ? "" : t).replace(/\s+/g, " ").trim().slice(0, n);
+const lim = (v, a, b) => Math.min(b, Math.max(a, +v || 0));
+const r1 = (v) => Math.round(v * 10) / 10;
+$("#yr").textContent = new Date().getFullYear();
+
+/* An activity: { t: title, p: [each page as a picture], q: [[question, page, x%, y%, w%, h%, note]] }. page is -1 until the answer is marked. */
+let act = { t: "", p: [], q: [] }, sel = -1, armed = -1;
+
+function checkAct(o) {
+  if (!o || typeof o !== "object" || !Array.isArray(o.p) || !o.p.length || !Array.isArray(o.q)) throw new Error("bad");
+  const p = o.p.slice(0, MAX_PAGES); if (!p.every((u) => typeof u === "string" && /^data:image\/(jpeg|png|svg\+xml)[;,]/.test(u))) throw new Error("bad");
+  return { t: clean(o.t, 80), p, q: o.q.slice(0, MAX_Q).filter((q) => Array.isArray(q)).map((q) => {
+    const pg = Number.isInteger(q[1]) && q[1] >= 0 && q[1] < p.length ? q[1] : -1, w = lim(q[4], 0, 100), h = lim(q[5], 0, 100);
+    return [clean(q[0], 240), pg, lim(q[2], 0, 100 - w), lim(q[3], 0, 100 - h), w, h, clean(q[6], 240)]; }) };
+}
+
+/* the draft is kept in the browser's own database, because the pages are too big for ordinary browser storage */
+function db() { return new Promise((ok, no) => { const r = indexedDB.open("pinpoint", 1); r.onupgradeneeded = () => r.result.createObjectStore("draft"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
+let saveTimer = 0;
+function saveDraft() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { db().then((d) => new Promise((ok, no) => { const t = d.transaction("draft", "readwrite"); act.p.length ? t.objectStore("draft").put(act, "d") : t.objectStore("draft").delete("d"); t.oncomplete = ok; t.onerror = () => no(t.error); })).then(() => $("#bignote").classList.add("hidden"), () => { if (act.p.length) $("#bignote").classList.remove("hidden"); }); }, 300); }
+function loadDraft() { return db().then((d) => new Promise((ok) => { const r = d.transaction("draft").objectStore("draft").get("d"); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); })).catch(() => null); }
+
+/* ---------- maker ---------- */
+function showErr(id, msg) { const e = $(id); e.textContent = msg || ""; e.classList.toggle("hidden", !msg); }
+function busy(msg) { const e = $("#busy"); e.textContent = msg || ""; e.classList.toggle("hidden", !msg); $("#pick").disabled = $("#openfile").disabled = !!msg; }
+async function loadPdf(file) {
+  showErr("#docerr", "");
+  if (!file || !(/pdf/.test(file.type) || /\.pdf$/i.test(file.name))) return showErr("#docerr", "That file is not a PDF. Save your document as a PDF first, then add it here.");
+  busy("Opening your PDF...");
+  try {
+    /* the PDF reader (PDF.js, Apache 2.0 licence) is only loaded here, when someone adds a PDF. It runs in this browser; the document is not sent anywhere. */
+    const lib = await import("./pdf.min.mjs"); lib.GlobalWorkerOptions.workerSrc = new URL("./pdf.worker.min.mjs", location.href).href;
+    const pdf = await lib.getDocument({ data: await file.arrayBuffer() }).promise, n = Math.min(pdf.numPages, MAX_PAGES), pages = [];
+    for (let i = 1; i <= n; i++) {
+      busy("Reading page " + i + " of " + n + "...");
+      const pg = await pdf.getPage(i), base = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: Math.min(2.5, PAGE_W / base.width) });
+      const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+      await pg.render({ canvasContext: g, viewport: vp }).promise; pages.push(c.toDataURL("image/jpeg", 0.72)); pg.cleanup();
+    }
+    const total = pdf.numPages, more = total - n; pdf.destroy();
+    act.p = pages; act.q.forEach((q) => { q[1] = -1; }); if (!act.q.length) act.q.push(["", -1, 0, 0, 0, 0, ""]);
+    sel = 0; armed = -1; saveDraft(); busy(""); render();
+    if (more > 0) showErr("#shareerr", "This PDF has " + total + " pages. Only the first " + MAX_PAGES + " were added.");
+  } catch (e) {
+    busy(""); showErr("#docerr", e && e.name === "PasswordException" ? "This PDF is locked with a password. Save an unlocked copy and try again." : location.protocol === "file:" ? "Adding a PDF only works on the Pinpoint web page, not from a saved copy of it." : "We could not read that PDF. Try saving it again as a PDF, then add it here.");
+  }
+}
+function readActivityFile(file) {
+  showErr("#docerr", "");
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const txt = String(r.result), a = txt.indexOf(SLOT_OPEN), b = txt.indexOf(SLOT_CLOSE, a);
+      if (a < 0 || b < 0) throw new Error("bad");
+      act = checkAct(JSON.parse(txt.slice(a + SLOT_OPEN.length, b))); sel = -1; armed = -1; saveDraft(); render();
+    } catch (e) { showErr("#docerr", "That is not a Pinpoint activity file."); }
+  };
+  r.readAsText(file);
+}
+function pageEls(host, pages) {
+  host.innerHTML = pages.map((u, i) => `<div class="page" data-p="${i}"><img alt="Page ${i + 1} of the document" draggable="false"><span class="pn">Page ${i + 1}</span></div>`).join("");
+  host.querySelectorAll("img").forEach((im, i) => { im.src = pages[i]; });
+}
+function zoneEl(q, label, cls) {
+  const z = document.createElement("button"); z.type = "button"; z.className = "zone" + (cls ? " " + cls : "");
+  z.style.cssText = `left:${q[2]}%;top:${q[3]}%;width:${q[4]}%;height:${q[5]}%`; if (label) z.innerHTML = "<b>" + label + "</b>"; return z;
+}
+function render() {
+  const has = act.p.length > 0;
+  $("#drop").classList.toggle("hidden", has); $("#docinfo").classList.toggle("hidden", !has);
+  ["#qcard", "#doccard", "#share"].forEach((id) => $(id).classList.toggle("hidden", !has));
+  if (!has) return;
+  $("#pagecount").textContent = act.p.length + (act.p.length === 1 ? " page" : " pages") + " added.";
+  if (document.activeElement !== $("#title")) $("#title").value = act.t;
+  if ($("#pages").children.length !== act.p.length || $("#pages img").getAttribute("src") !== act.p[0]) pageEls($("#pages"), act.p);
+  drawList(); drawZones(); arm(armed);
+}
+function status() {
+  const todo = act.q.filter((q) => !clean(q[0], 240) || q[1] < 0).length;
+  $("#count").textContent = act.q.length + " of " + MAX_Q + " questions."; $("#addq").disabled = act.q.length >= MAX_Q;
+  if (!/first \d+ were added/.test($("#shareerr").textContent) || !todo) showErr("#shareerr", todo ? todo + (todo === 1 ? " question still needs" : " questions still need") + " its wording or its answer marked." : "");
+}
+function drawList() {
+  const list = $("#list"), keep = document.activeElement && list.contains(document.activeElement) && document.activeElement.dataset.k ? [document.activeElement.dataset.k, document.activeElement.selectionStart] : null;
+  list.innerHTML = act.q.map((q, i) => `<div class="item${i === sel ? " sel" : ""}" data-i="${i}">
+    <div class="n" aria-hidden="true">${i + 1}</div>
+    <div class="fields">
+      <textarea rows="2" data-k="q${i}" data-i="${i}" data-f="0" maxlength="240" placeholder="The question, e.g. How many days ahead must travel be approved?" aria-label="Question ${i + 1}">${esc(q[0])}</textarea>
+      <input type="text" data-k="n${i}" data-i="${i}" data-f="6" maxlength="240" value="${esc(q[6])}" placeholder="The answer in a few words (optional). Shown after they find it." aria-label="Answer for question ${i + 1}">
+      <div class="row"><span class="state${q[1] < 0 ? " todo" : ""}">${q[1] < 0 ? "No answer marked yet." : "Answer marked on page " + (q[1] + 1) + "."}</span>
+        <button class="btn small${q[1] < 0 ? " primary" : ""}" type="button" data-arm="${i}">${q[1] < 0 ? "Mark the answer" : "Mark it again"}</button>
+        ${q[1] >= 0 ? `<button class="btn small" type="button" data-show="${i}">Show me</button>` : ""}
+        <button class="btn small" type="button" data-del="${i}" aria-label="Remove question ${i + 1}">Remove</button></div>
+    </div></div>`).join("");
+  if (keep) { const el = list.querySelector('[data-k="' + keep[0] + '"]'); if (el) { el.focus(); try { el.setSelectionRange(keep[1], keep[1]); } catch (e) {} } }
+  status();
+}
+function drawZones() {
+  $("#pages").querySelectorAll(".zone").forEach((z) => z.remove());
+  act.q.forEach((q, i) => {
+    if (q[1] < 0) return; const pg = $('#pages .page[data-p="' + q[1] + '"]'); if (!pg) return;
+    const z = zoneEl(q, i + 1, i === sel ? "sel" : ""); z.dataset.i = i;
+    z.setAttribute("aria-label", "Answer box for question " + (i + 1) + " on page " + (q[1] + 1) + ". Arrow keys move it. Hold Shift to change its size. Page Up and Page Down move it to another page.");
+    z.addEventListener("focus", () => { sel = i; markSel(); });
+    z.addEventListener("keydown", (e) => {
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (d) { e.preventDefault(); if (e.shiftKey) { q[4] = lim(q[4] + d[0], 3, 100 - q[2]); q[5] = lim(q[5] + d[1], 2, 100 - q[3]); } else { q[2] = lim(q[2] + d[0], 0, 100 - q[4]); q[3] = lim(q[3] + d[1], 0, 100 - q[5]); }
+        z.style.cssText = `left:${q[2]}%;top:${q[3]}%;width:${q[4]}%;height:${q[5]}%`; saveDraft(); }
+      else if (e.key === "PageDown" || e.key === "PageUp") { e.preventDefault(); const to = q[1] + (e.key === "PageDown" ? 1 : -1); if (to >= 0 && to < act.p.length) { q[1] = to; saveDraft(); drawList(); drawZones(); const nz = $('#pages .zone[data-i="' + i + '"]'); if (nz) { nz.focus(); nz.scrollIntoView({ block: "center" }); } } }
+    });
+    pg.append(z);
+  });
+}
+function markSel() { $("#pages").querySelectorAll(".zone").forEach((z) => z.classList.toggle("sel", +z.dataset.i === sel)); $("#list").querySelectorAll(".item").forEach((x) => x.classList.toggle("sel", +x.dataset.i === sel)); }
+function arm(i) {
+  armed = i >= 0 && i < act.q.length ? i : -1; $("#docbox").classList.toggle("armed", armed >= 0); $("#armbar").classList.toggle("hidden", armed < 0);
+  if (armed >= 0) $("#armtext").textContent = "Drag a box around the place that answers question " + (armed + 1) + ".";
+}
+/* drag a box on a page */
+$("#pages").addEventListener("pointerdown", (e) => {
+  if (armed < 0 || e.button > 0) return; const pg = e.target.closest(".page"); if (!pg) return; e.preventDefault();
+  const q = act.q[armed], im = pg.querySelector("img"), at = (ev) => { const r = im.getBoundingClientRect(); return [lim((ev.clientX - r.left) / r.width * 100, 0, 100), lim((ev.clientY - r.top) / r.height * 100, 0, 100)]; };
+  const [x0, y0] = at(e), ghost = zoneEl([0, 0, x0, y0, 0, 0], armed + 1, "sel"); ghost.style.pointerEvents = "none"; pg.append(ghost);
+  try { pg.setPointerCapture(e.pointerId); } catch (e2) {}
+  let box = null;
+  const move = (ev) => { const [x, y] = at(ev); box = [Math.min(x0, x), Math.min(y0, y), Math.abs(x - x0), Math.abs(y - y0)]; ghost.style.cssText = `left:${box[0]}%;top:${box[1]}%;width:${box[2]}%;height:${box[3]}%;pointer-events:none`; };
+  const up = () => {
+    pg.removeEventListener("pointermove", move); pg.removeEventListener("pointerup", up); pg.removeEventListener("pointercancel", up); ghost.remove();
+    if (!box || box[2] < 3 || box[3] < 1.2) { $("#armtext").textContent = "That box was too small. Drag a bigger one around the answer to question " + (armed + 1) + "."; return; }
+    q[1] = +pg.dataset.p; q[2] = r1(box[0]); q[3] = r1(box[1]); q[4] = r1(box[2]); q[5] = r1(box[3]); sel = armed; arm(-1); saveDraft(); drawList(); drawZones();
+  };
+  pg.addEventListener("pointermove", move); pg.addEventListener("pointerup", up); pg.addEventListener("pointercancel", up);
+});
+$("#disarm").addEventListener("click", () => arm(-1));
+$("#list").addEventListener("input", (e) => { const t = e.target; if (t.dataset.f == null) return; act.q[+t.dataset.i][+t.dataset.f] = t.value.slice(0, 240); saveDraft(); status(); });
+$("#list").addEventListener("focusin", (e) => { const it = e.target.closest(".item"); if (it && +it.dataset.i !== sel) { sel = +it.dataset.i; markSel(); } });
+$("#list").addEventListener("click", (e) => {
+  const d = e.target.dataset;
+  if (d.del != null) { act.q.splice(+d.del, 1); sel = -1; arm(-1); saveDraft(); drawList(); drawZones(); }
+  else if (d.show != null) { const z = $('#pages .zone[data-i="' + d.show + '"]'); if (z) { sel = +d.show; markSel(); z.scrollIntoView({ block: "center", behavior: "smooth" }); } }
+  else if (d.arm != null) {
+    const i = +d.arm, q = act.q[i]; sel = i; markSel();
+    if (e.detail === 0) { /* chosen with the keyboard: put a box on the page to move with the arrow keys */
+      if (q[1] < 0) { q[1] = 0; q[2] = 25; q[3] = 40; q[4] = 50; q[5] = 8; saveDraft(); drawList(); drawZones(); }
+      const z = $('#pages .zone[data-i="' + i + '"]'); if (z) { z.focus(); z.scrollIntoView({ block: "center" }); } return;
+    }
+    arm(i); $("#doccard").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+});
+$("#addq").addEventListener("click", () => { if (act.q.length >= MAX_Q) return; act.q.push(["", -1, 0, 0, 0, 0, ""]); sel = act.q.length - 1; saveDraft(); drawList(); const el = $('#list [data-k="q' + sel + '"]'); if (el) el.focus(); });
+$("#title").addEventListener("input", (e) => { act.t = e.target.value; saveDraft(); });
+$("#pick").addEventListener("click", () => $("#file").click());
+$("#swap").addEventListener("click", () => { if (!act.q.some((q) => q[1] >= 0) || confirm("A different PDF keeps your questions, but you will need to mark the answers again. Go ahead?")) { act.p = []; render(); $("#file").click(); } });
+$("#file").addEventListener("change", (e) => { if (e.target.files[0]) loadPdf(e.target.files[0]); e.target.value = ""; });
+$("#openfile").addEventListener("click", () => $("#actfile").click());
+$("#actfile").addEventListener("change", (e) => { if (e.target.files[0]) readActivityFile(e.target.files[0]); e.target.value = ""; });
+$("#startover").addEventListener("click", () => { if (confirm("Remove the document and all your questions?")) { act = { t: "", p: [], q: [] }; sel = armed = -1; saveDraft(); $("#bignote").classList.add("hidden"); showErr("#shareerr", ""); render(); } });
+const drop = $("#drop");
+["dragenter", "dragover"].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => { const f = e.dataTransfer.files[0]; if (!f) return; if (/html/.test(f.type) || /\.html?$/i.test(f.name)) readActivityFile(f); else loadPdf(f); });
+
+function ready() {
+  const a = checkAct(act);
+  if (!a.q.length) { showErr("#shareerr", "Add at least one question."); return null; }
+  if (a.q.some((q) => !q[0] || q[1] < 0)) { status(); return null; }
+  return a;
+}
+$("#preview").addEventListener("click", () => { const a = ready(); if (a) openPlayer(a, true); });
+$("#download").addEventListener("click", () => {
+  const a = ready(); if (!a) return;
+  const at = PAGE.indexOf(SLOT_OPEN), end = PAGE.indexOf(SLOT_CLOSE, at);
+  /* "<" is written as \u003c so nothing typed into a question can end the data block early */
+  const html = PAGE.slice(0, at + SLOT_OPEN.length) + JSON.stringify(a).replace(/</g, "\\u003c") + PAGE.slice(end);
+  const name = (a.t || "pinpoint-activity").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50) || "pinpoint-activity";
+  const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([html], { type: "text/html" })); link.download = name + ".html";
+  document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+});
+
+/* ---------- learner view ---------- */
+const PIN = '<svg class="pin" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 33C17 33 5 20 5 12a12 12 0 0 1 24 0c0 8-12 21-12 21z" fill="#e2703a" stroke="#fff" stroke-width="2.5"/><circle cx="17" cy="12" r="4.5" fill="#fff"/></svg>';
+let P = null;
+function openPlayer(a, preview) {
+  P = { a, preview, pos: 0, score: 0, missed: [], tries: 0, pin: null, done: false };
+  pageEls($("#ppages"), a.p); $("#play").classList.remove("hidden"); $("#maker").classList.toggle("hidden", !preview); $("#play").scrollTop = 0; drawQ();
+}
+function closePlayer() { $("#play").classList.add("hidden"); P = null; }
+function exitBtn() { return P.preview ? '<button class="iconbtn" id="exit" type="button">Exit preview</button>' : ""; }
+function wireExit() { const x = $("#exit"); if (x) x.addEventListener("click", closePlayer); }
+function clearMarks() { $("#ppages").querySelectorAll(".zone,.pin").forEach((x) => x.remove()); }
+function drawQ(msg) {
+  const a = P.a, n = a.q.length;
+  if (P.pos >= n) {
+    clearMarks(); $("#pdoc").classList.remove("live");
+    a.q.forEach((q, i) => $('#ppages .page[data-p="' + q[1] + '"]').append(zoneEl(q, i + 1, P.missed.includes(i) ? "show" : "right")));
+    $("#barin").innerHTML = `<div class="top"><span>${esc(a.t || "Pinpoint")}</span>${exitBtn()}</div><p class="score">${P.score} / ${n}</p>
+      <p class="ask">${P.score === n ? "You found every one on your first try." : "Found on your first try: " + P.score + " of " + n + "."}</p>
+      ${P.missed.length ? `<p>Worth another read: ${P.missed.map((i) => esc("question " + (i + 1) + " (page " + (a.q[i][1] + 1) + ")")).join(", ")}.</p>` : ""}
+      <p>Every answer is now marked in the document.</p><button class="go" id="again" type="button">Try again</button>`;
+    $("#again").addEventListener("click", () => openPlayer(a, P.preview)); wireExit(); return;
+  }
+  const q = a.q[P.pos]; $("#pdoc").classList.toggle("live", !P.done);
+  $("#barin").innerHTML = `<div class="top"><span>${esc(a.t || "Pinpoint")} · Question ${P.pos + 1} of ${n}</span>${exitBtn()}</div><p class="ask">${esc(q[0])}</p>
+    <p>${msg ? "<strong>" + esc(msg) + "</strong>" : "Find where the document answers this. Tap that spot to drop a pin."}</p>
+    ${P.done ? `<button class="go" id="nx" type="button">${P.pos + 1 < n ? "Next question" : "See my score"}</button>` : `<button class="go" id="chk" type="button"${P.pin ? "" : " disabled"}>Check my pin</button>`}`;
+  wireExit();
+  if ($("#nx")) { $("#nx").addEventListener("click", () => { P.pos++; P.tries = 0; P.pin = null; P.done = false; clearMarks(); drawQ(); }); $("#nx").focus({ preventScroll: true }); }
+  if ($("#chk")) $("#chk").addEventListener("click", check);
+}
+function check() {
+  const q = P.a.q[P.pos], [pg, x, y] = P.pin;
+  const hit = pg === q[1] && x >= q[2] - SLACK && x <= q[2] + q[4] + SLACK && y >= q[3] - SLACK && y <= q[3] + q[5] + SLACK;
+  const reveal = (cls) => { const host = $('#ppages .page[data-p="' + q[1] + '"]'), z = zoneEl(q, "", cls); host.append(z); return z; };
+  if (hit) { if (P.tries === 0) P.score++; else P.missed.push(P.pos); P.done = true; reveal("right"); drawQ("✓ You found it." + (q[6] ? " " + q[6] : "")); }
+  else if (++P.tries >= 2) { P.missed.push(P.pos); P.done = true; const z = reveal("show"); drawQ("✗ Not there. The answer is on page " + (q[1] + 1) + ", marked in yellow." + (q[6] ? " " + q[6] : "")); z.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  else { P.pin = null; $("#ppages").querySelectorAll(".pin").forEach((x2) => x2.remove()); drawQ("✗ Not there. Keep looking, you have one more try."); }
+}
+$("#ppages").addEventListener("click", (e) => {
+  if (!P || P.done || P.pos >= P.a.q.length) return; const pg = e.target.closest(".page"); if (!pg) return;
+  const r = pg.querySelector("img").getBoundingClientRect(), x = lim((e.clientX - r.left) / r.width * 100, 0, 100), y = lim((e.clientY - r.top) / r.height * 100, 0, 100);
+  $("#ppages").querySelectorAll(".pin").forEach((p) => p.remove()); pg.insertAdjacentHTML("beforeend", PIN); const pin = pg.lastElementChild; pin.style.left = x + "%"; pin.style.top = y + "%";
+  P.pin = [+pg.dataset.p, x, y]; const b = $("#chk"); if (b) b.disabled = false;
+});
+
+/* a built-in sample: a made-up two-page policy, drawn here so it needs no PDF */
+function sample() {
+  const page = (num, blocks) => {
+    let y = 150, out = ""; const paras = [];
+    blocks.forEach((b) => { if (b[0] === "h") { y += 26; out += `<text x="90" y="${y}" font-size="25" font-weight="700">${b[1]}</text>`; y += 40; } else { const top = y - 24; b.slice(1).forEach((line) => { out += `<text x="90" y="${y}" font-size="20">${line}</text>`; y += 31; }); paras.push([r1(top / 11), r1((y - 31 + 12 - top) / 11)]); y += 14; } });
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="850" height="1100" viewBox="0 0 850 1100" font-family="Georgia, 'Times New Roman', serif" fill="#1c1a16"><rect width="850" height="1100" fill="#fff"/><text x="90" y="92" font-size="15" fill="#6b6b6b" font-family="Arial, sans-serif">NORTHSHORE SUPPLY CO. · WORKING FROM HOME POLICY (SAMPLE)</text><rect x="90" y="106" width="670" height="3" fill="#12343b"/>${out}<text x="425" y="1040" font-size="15" fill="#6b6b6b" text-anchor="middle" font-family="Arial, sans-serif">Page ${num} of 2</text></svg>`;
+    return [ "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg), paras ];
+  };
+  const pages = [
+    page(1, [["h", "1. Purpose"], ["p", "This policy explains how employees may work from home and what the", "company and the employee each agree to provide."],
+      ["h", "2. Who can work from home"], ["p", "Any employee who has finished their three-month probation may ask to", "work from home. Roles that need to be on site, such as warehouse and", "front counter staff, are not eligible."],
+      ["h", "3. How to ask"], ["p", "Send a written request to your manager at least ten working days before", "you would like to start. Your manager will reply within five working days."],
+      ["h", "4. Days in the office"], ["p", "Employees who work from home are expected in the office at least two", "days each week. Tuesday is a shared office day for all teams."]]),
+    page(2, [["h", "5. Equipment"], ["p", "The company supplies a laptop, a headset and a second monitor. Employees", "supply their own desk, chair and internet connection."],
+      ["h", "6. Keeping information safe"], ["p", "Lock your screen whenever you step away. Printed documents that contain", "customer information must not be taken home."],
+      ["h", "7. Health and safety"], ["p", "Report any injury that happens while you are working from home to your", "manager within 24 hours, the same as you would in the office."],
+      ["h", "8. Review"], ["p", "Working from home arrangements are reviewed every six months and may", "be changed or ended with four weeks of notice."]]) ];
+  /* each answer box sits on the paragraph that holds the answer: [page, paragraph] */
+  const at = (pg, para) => [pg, 9, pages[pg][1][para][0], 82, pages[pg][1][para][1]];
+  return { t: "Find it in the working from home policy", p: pages.map((x) => x[0]), q: [
+    ["How much notice do you need to give when you ask to work from home?", ...at(0, 2), "At least ten working days."],
+    ["Which day is everyone expected in the office?", ...at(0, 3), "Tuesday is the shared office day."],
+    ["Who pays for your internet connection?", ...at(1, 0), "You do. The company supplies the laptop, headset and second monitor."],
+    ["How soon must you report an injury that happens at home?", ...at(1, 2), "Within 24 hours."]] };
+}
+
+/* start: an activity file opens straight into the hunt; the website opens the maker */
+(async function start() {
+  let built = null;
+  try { built = JSON.parse($("#pin-data").textContent); } catch (e) {}
+  if (built) { try { openPlayer(checkAct(built), false); return; } catch (e) {} }
+  if (/[#&]sample\b/.test(location.hash)) { openPlayer(sample(), false); return; }
+  const d = await loadDraft(); if (d) { try { act = checkAct(d); } catch (e) {} }
+  render();
+  if (location.hash === "#guide") { $("#guide").open = true; $("#guide").scrollIntoView(); }
+})();
+</script>
+</body>
+</html>
